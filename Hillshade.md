@@ -41,8 +41,8 @@ def hillshade(dem, zenith, azimuth):		# The framework applies ordinary compilers
 	ar = 360 - float(azimuth) + 90			# copy propagation, common subexpression elimination and
 	ar = ar - 360 if (ar > 360) else ar		# dead code elimination. e.g. all this constants are folded.
 	ar = ar / 180 * PI 							
-	hs = cos(zr) * cos(slope(dem)) +		# Note how simply is the code, yet it generates parallel
-		 sin(zr) * sin(slope(dem)) *		# OpenCL code that executes in powerful GPU devices.
+	hs = cos(zr) * cos(slope(dem)) +		# Note how simply is the script, yet it generates parallel
+		 sin(zr) * sin(slope(dem)) *		# OpenCL kernel code that executes in powerful GPU devices.
 		 cos(ar - aspect(dem))
 	return hs								# Oh, and memory is not a limitation, rasters larger than
 											# GPU memory can be processed seamlessly. For example,
@@ -60,9 +60,130 @@ When the Python script is executed the raster operations are not carried out imm
 
 ### OpenCL Kernel Code
 
-* Implementing the above equation in VisionCpp:
+* The generated OpenCL kernel code looks like:
 ```cpp
-    // code...
+kernel void krn7515591183092765465
+(
+	TYPE_VAR_LIST(float,IN_43),
+	int IN_45v,
+	int IN_53v,
+	float IN_57v,
+	float IN_60v,
+	int IN_62v,
+	float IN_68v,
+	float IN_73v,
+	float IN_76v,
+	float IN_81v,
+	global float *OUT_85,
+	const int BS0,
+	const int BS1,
+	const int BC0,
+	const int BC1,
+	const int GS0,
+	const int GS1
+)
+{
+	float F32_43, F32_57, F32_60, F32_68, F32_73, F32_76, F32_81, F32_44, F32_46,
+		  F32_47, F32_48, F32_49, F32_50, F32_51, F32_52, F32_54, F32_55, F32_56,
+		  F32_58, F32_59, F32_61, F32_64, F32_65, F32_66, F32_69, F32_70, F32_74,
+		  F32_77, F32_78, F32_79, F32_80, F32_82, F32_83, F32_84, F32_85;
+	uchar U8_63, U8_67, U8_71, U8_72, U8_75;
+	int S32_45, S32_53, S32_62;
+	local float F32S_43[324];
+	
+	int gc0 = get_local_id(0);
+	int gc1 = get_local_id(1);
+	int bc0 = get_global_id(0);
+	int bc1 = get_global_id(1);
+	int H0 = 1;
+	int H1 = 1;
+	
+	int S32L_44[3][3] = {{-1,0,1},{-2,0,2},{-1,0,1}};
+	int S32L_47[3][3] = {{-1,-2,-1},{0,0,0},{1,2,1}};
+	
+	// Previous to FOCAL core
+
+	if (bc0 < BS0 && bc1 < BS1) {
+		for (int i=0; i<((GS1+2*H1)*(GS0+2*H0)-1)/(GS0*GS1)+1; i++)
+		{
+			int proj = (gc1)*GS0+gc0 + i*(GS0*GS1);
+			if (proj >= (GS1+2*H1)*(GS0+2*H0)) continue;
+			int gc0 = proj % ((GS0+2*H0)) / 1;
+			int gc1 = proj % ((GS1+2*H1)*(GS0+2*H0)) / (GS0+2*H0);
+			int bc0 = get_group_id(0)*GS0 + gc0 - H0;
+			int bc1 = get_group_id(1)*GS1 + gc1 - H1;
+			
+			F32_43 = LOAD_F_F32(IN_43);
+			F32S_43[(gc1)*(GS0+H0*2)+gc0] = F32_43;
+		}
+	}
+	barrier(CLK_LOCAL_MEM_FENCE);
+	
+	// FOCAL core
+
+	if (bc0 < BS0 && bc1 < BS1)
+	{
+		F32_44 = 0;
+		for (int i1=-1; i1<=1; i1++) {
+			for (int i0=-1; i0<=1; i0++) {
+				F32_44 += LOAD_X_F32S(F32S_43) * LOAD_X_S32L(S32L_44);
+			}
+		}
+		F32_47 = 0;
+		for (int i1=-1; i1<=1; i1++) {
+			for (int i0=-1; i0<=1; i0++) {
+				F32_47 += LOAD_X_F32S(F32S_43) * LOAD_X_S32L(S32L_47);
+			}
+		}
+	}
+	
+	// Posterior to FOCAL core
+
+	if (bc0 < BS0 && bc1 < BS1) {
+		F32_43 = LOAD_L_F32(IN_43);
+		S32_45 = IN_45v;
+		S32_53 = IN_53v;
+		F32_57 = IN_57v;
+		F32_60 = IN_60v;
+		S32_62 = IN_62v;
+		F32_68 = IN_68v;
+		F32_73 = IN_73v;
+		F32_76 = IN_76v;
+		F32_81 = IN_81v;
+		F32_46 = F32_44 / S32_45;
+		F32_48 = F32_47 / S32_45;
+		F32_49 = F32_46 * F32_46;
+		F32_50 = F32_48 * F32_48;
+		F32_51 = F32_49 + F32_50;
+		F32_52 = sqrt(F32_51);
+		F32_54 = S32_53 * F32_52;
+		F32_55 = atan(F32_54);
+		F32_56 = cos(F32_55);
+		F32_58 = F32_57 * F32_56;
+		F32_59 = sin(F32_55);
+		F32_61 = F32_60 * F32_59;
+		U8_63 = F32_46 != S32_62;
+		F32_64 = -F32_46;
+		F32_65 = atan2(F32_48,F32_64);
+		F32_66 = U8_63 * F32_65;
+		U8_67 = F32_66 < S32_62;
+		F32_69 = U8_67 * F32_68;
+		F32_70 = F32_66 + F32_69;
+		U8_71 = F32_46 == S32_62;
+		U8_72 = F32_48 > S32_62;
+		F32_74 = U8_72 * F32_73;
+		U8_75 = F32_48 < S32_62;
+		F32_77 = U8_75 * F32_76;
+		F32_78 = F32_74 + F32_77;
+		F32_79 = U8_71 * F32_78;
+		F32_80 = F32_70 + F32_79;
+		F32_82 = F32_81 - F32_80;
+		F32_83 = cos(F32_82);
+		F32_84 = F32_61 * F32_83;
+		F32_85 = F32_58 + F32_84;
+		OUT_85[(bc1)*BS0+bc0] = F32_85;
+	}
+}
 ```
 The image below shows the original DEM, the intermediate Aspect and Slope, the final Hillshade and elevation colormap tinted by the hillshade. The rasters were visualized with ArcMap, since this proyect does not implement visualization routines.
 
@@ -70,4 +191,4 @@ The image below shows the original DEM, the intermediate Aspect and Slope, the f
 
 ### References
 
-[1] [Horn BKP (1981) Hill shading and the reflectance map. Proc IEEE 69:14–47. doi: 10.1109/PROC.1981.11918](http://ieeexplore.ieee.org/abstract/document/1456186/)
+[1] [Horn BKP (1981) Hill shading and the reflectance map. Proc IEEE 69:14–47](http://ieeexplore.ieee.org/abstract/document/1456186/)
