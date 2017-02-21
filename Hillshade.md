@@ -1,3 +1,5 @@
+![](https://raw.githubusercontent.com/wiki/jcaraban/map/hill-image.png)
+
 # Hillshade
 
 The following Python script computes the hillshade of a digital elevation model (DEM) following Horn’s formulation [1]. This algorithms draws a self-shadowing effect on top of the DEM according to some specific azimuth and altitude angles of the sun. Hillshade creates a sense of topographic relief, as if the DEM was three-dimensional model with real shadows proyected by the sun's rays.
@@ -63,11 +65,11 @@ The dependency graph is presented below. All the nodes fuse into the red group:
 
 ### OpenCL Kernel Code
 
-Groups inherit the Map Algebra classes from their nodes. The group above is of type Focal+Local and will execute following the most restrective algorithmic pattern, in this case the **stencil** pattern.
+Groups inherit the Map Algebra classes from their nodes. The group above is of type **Focal**+**Local** and will execute following the most restrective algorithmic pattern, in this case the **stencil** pattern.
 
-The framework include pre-designed algorithm skeletons to generalte the parallel code. Obtaining the OpenCL kernel is therefore as simple as feeding the stencil skeleton with the group and storing the returned string, which will be compiled by the OpenCL drivers later on.
+The framework includes algorithm skeletons to generalte the parallel code. Obtaining the OpenCL kernel is therefore as simple as feeding the stencil skeleton with the group and storing the returned string, which will be compiled by the OpenCL drivers later on.
 
-* The generated OpenCL kernel code looks like this:
+The generated OpenCL kernel code looks like this:
 ```cpp
 kernel void krn7515591183092765465
 (
@@ -192,11 +194,9 @@ kernel void krn7515591183092765465
 	}
 }
 ```
-Large groups of nodes lead to large kernel codes that give the OpenCL compiler plenty of opportunities for low level optimizations such as register allocation, instruction scheduling/ selection or arithmetic simplification. Note how the convolution filters are defined statically in the kernel. Since these information is known by the compiler, it will aggresively optimize the convolution loops and operations, generating more efficient GPU code.
+Large groups of nodes lead to large codes that give the OpenCL compiler more opportunities for low level optimizations such as register allocation, instruction scheduling/ selection or arithmetic simplification. Note how the convolution filters are defined statically in the kernel. Since this information is known by the compiler, it can aggresively unroll the convolution loops and optimize the operations.
 
-The parallel code is finally executed with the input DEM to generate the output Hillshade. The image below shows the original DEM, the intermediate Aspect and Slope, the final Hillshade and the elevation colormap tinted by the hillshade. The rasters were visualized with ArcMap, since this project does not implement visualization routines.
-
-![](https://raw.githubusercontent.com/wiki/jcaraban/map/hill-image.png)
+The parallel code is finally executed with the input DEM to generate the output Hillshade. The image at the top of this page shows an example of input DEM, intermediate Aspect and Slope, final Hillshade and elevation colormap tinted by the hillshade. These rasters were visualized with ArcMap, since this project does not implement visualization routines.
 
 ### References
 
