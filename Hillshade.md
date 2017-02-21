@@ -1,66 +1,73 @@
 # Hillshade
 
-The following Python script computes the hillshade of a digital elevation model (DEM) following Horn’s formulation [1]. This algorithms draws a self-shadowing effect on top of the DEM according to some specific azimuth and altitude angles of the sun. Hillshade creates a sense of topographic relief, as if the DEM was three-dimensional model affected by the sun's rays.
+The following Python script computes the hillshade of a digital elevation model (DEM) following Horn’s formulation [1]. This algorithms draws a self-shadowing effect on top of the DEM according to some specific azimuth and altitude angles of the sun. Hillshade creates a sense of topographic relief, as if the DEM was three-dimensional model with real shadows proyected by the sun's rays.
 
-A straightforward and illustrative implementation of hillshade is shown below:
+A straightforward implementation of hillshade is listed below:
 
 ```{.py}
-from map import * ## Parallel Map Algebra	# This is it, a Python import. Now the python script
-PI = 3.141593								# will execute the Map Algebra operations in parallel
-
-def hori(dem, dist):						# Functions are just fine, the will be 'inlined' so that
-	h = [ [1, 0, -1],						# they don't get in the way of the auto-parallelization
-		  [2, 0, -2],
-		  [1, 0, -1] ]						# Parallel convolutions (Focal Op) are easily applied to
-	return convolve(dem,h) / 8 / dist		# the raster using a filter of NxM weights and 'convolve'
-
-def vert(dem, dist):						# Raster copies like in 'd = dem' are optimized away
-	d = dem
-	v = 1*d(-1,-1) +2*d(0,-1) +1*d(1,-1)	# An alternative way of applying Focal Ops is through the
-	   +0*d(-1,0)  +0*d(0,0)  +0*d(1,0)		# __call__ operator and the relative neighbor coordinates
-	   -1*d(-1,1)  -2*d(0,1)  -1*d(1,1)		# This code is virtually similar to the convolution above,
-	return v / 8 / dist 					# but it uses different weights (i.e. vertical derivative)
-
-def slope(dem, dist=1):						
-	x = hori(dem,dist)						# Since functions are 'inlined', the framework can apply
-	y = vert(dem,dist)						# interprocedural optimizations between 'hori' and 'vert'
-	z = atan(sqrt(x*x + y*y))
-	return z								# 'returns' are also optimized; there is no copy of data
-
-def aspect(dem, dist=1):					# We use Global Value Numbering (Click 95) and therefore
-	x = hori(dem,dist)						# interprocedural optimizations also happen in nested scopes
-	y = vert(dem,dist)						# e.g. when both 'slope' and 'aspect' call 'hori' and 'vert'
-	z1 = (x!=0) * atan2(y,-x)
-	z1 = z1 + (z1<0) * (PI*2)				# Currently we employ a pure data flow model with no
-	z0 = (x==0) * ((y>0)*(PI/2)				# control flow graph, thus 'branching' is not possible.
-	   + (y<0)*(PI*2-PI/2))					# The alternative is to use the con(bool,if,else) function
-	return z1 + z0							# or the boolean technique employed in the code to the left
-
-def hillshade(dem, zenith, azimuth):		# The framework applies ordinary compilers techniques:
-	zr = (90 - float(zenith)) / 180*PI		# arithmetic simplification, constant folding/ propagation,
-	ar = 360 - float(azimuth) + 90			# copy propagation, common subexpression elimination and
-	ar = ar - 360 if (ar > 360) else ar		# dead code elimination. e.g. all this constants are folded.
-	ar = ar / 180 * PI 							
-	hs = cos(zr) * cos(slope(dem)) +		# Note how simply is the script, yet it generates parallel
-		 sin(zr) * sin(slope(dem)) *		# OpenCL kernel code that executes in powerful GPU devices.
-		 cos(ar - aspect(dem))
-	return hs								# Oh, and memory is not a limitation, rasters larger than
-											# GPU memory can be processed seamlessly. For example,
-dem = read('in_file_path')					# read(...) can open 1 TB nation-wide rasters w/o problem
-out = hillshade(dem,45,315)
-write(out,'out_file_path')					# And finally we write the output results, the hillshade!
+	from map import * ## Parallel Map Algebra	
+	PI = 3.141593								
+												
+	def hori(dem, dist):						
+		h = [ [1, 0, -1],						
+			  [2, 0, -2],						
+			  [1, 0, -1] ]						
+		return convolve(dem,h) / 8 / dist		
+												
+	def vert(dem, dist):						
+		v = [ [ 1, 2, 1],						
+			  [ 0, 0, 0],						
+			  [-1,-2,-1] ]						
+		return convolve(dem,v) / 8 / dist		
+												
+	def slope(dem, dist=1):						
+		x = hori(dem,dist)						
+		y = vert(dem,dist)						
+		z = atan(sqrt(x*x + y*y))				
+		return z								
+												
+	def aspect(dem, dist=1):					
+		x = hori(dem,dist)						
+		y = vert(dem,dist)						
+		z1 = (x!=0) * atan2(y,-x)				
+		z1 = z1 + (z1<0) * (PI*2)				
+		z0 = (x==0) * ((y>0)*(PI/2)				
+		   + (y<0)*(PI*2-PI/2))					
+		return z1 + z0							
+												
+	def hillshade(dem, zenith, azimuth):		
+		zr = (90 - float(zenith)) / 180*PI		
+		ar = 360 - float(azimuth) + 90			
+		ar = ar - 360 if (ar > 360) else ar		
+		ar = ar / 180 * PI 						
+		hs = cos(zr) * cos(slope(dem)) +		
+			 sin(zr) * sin(slope(dem)) *		
+			 cos(ar - aspect(dem))				
+		return hs								
+												
+	dem = read('in_file_path')					
+	out = hillshade(dem,45,315)					
+	write(out,'out_file_path')					
 ```
-The actual source file for the hillshade script can be found [here](https://github.com/jcaraban/map/blob/master/python/hill.py).
+The actual source file for the hillshade script can be found [here](https://github.com/jcaraban/map/blob/master/python/hill.py). If you follow the link you will see how the actual script looks practically the same.
 
 ## Graph of Dependencies
 
-When the Python script is executed the raster operations are not carried out immediately, but are used to extract a dependency graph. The graph is analyized and the operations are fuse according to their Map Algebra classes (Local,Focal,Zonal,Global). Hillshade presents of 2 Focal operations (the convolutions for the derivatives), while the rest are all Local operations. The Local pattern always fuses seamlessly and as a result the Hillshade nodes can be merged into a single group. This implies that all operations can be executed within one OpenCl kernel, which saves memory movements from/ to global memory. The graph is presented below:
+When the Python script is executed the raster operations are not carried out immediately, but are instead used to extract a dependency graph. The graph is analyzed and the operations are fused according to their Map Algebra classes (Local,Focal,Zonal...) and their relation (e.g. producer-consumer).
 
-![](https://raw.githubusercontent.com/wiki/jcaraban/map/hill-nodes.png)
+Hillshade presents two Focal operations, the horizontal and vertical convolutions, while the rest are all Local operations. The Local pattern often fuses seamlessly and as a result the Hillshade script can be fused into a single group of nodes. This implies that all operations can be executed within one OpenCl kernel, which saves memory movements from/ to global memory. If the operations were not fused but executed in an interpreted fashion instead, the framework would need to execute many OpenCL kernels and would unnecessarily move the temporal resuls up and down the memory heirarchy.
+
+The dependency graph is presented below. All the nodes fuse into the red group:
+
+<img src="https://raw.githubusercontent.com/wiki/jcaraban/map/hill-nodes.png" width="512">
 
 ### OpenCL Kernel Code
 
-* The generated OpenCL kernel code looks like:
+Groups inherit the Map Algebra classes from their nodes. The group above is of type Focal+Local and will execute following the most restrective algorithmic pattern, in this case the **stencil** pattern.
+
+The framework include pre-designed algorithm skeletons to generalte the parallel code. Obtaining the OpenCL kernel is therefore as simple as feeding the stencil skeleton with the group and storing the returned string, which will be compiled by the OpenCL drivers later on.
+
+* The generated OpenCL kernel code looks like this:
 ```cpp
 kernel void krn7515591183092765465
 (
@@ -185,7 +192,9 @@ kernel void krn7515591183092765465
 	}
 }
 ```
-The image below shows the original DEM, the intermediate Aspect and Slope, the final Hillshade and elevation colormap tinted by the hillshade. The rasters were visualized with ArcMap, since this proyect does not implement visualization routines.
+Large groups of nodes lead to large kernel codes that give the OpenCL compiler plenty of opportunities for low level optimizations such as register allocation, instruction scheduling/ selection or arithmetic simplification. Note how the convolution filters are defined statically in the kernel. Since these information is known by the compiler, it will aggresively optimize the convolution loops and operations, generating more efficient GPU code.
+
+The parallel code is finally executed with the input DEM to generate the output Hillshade. The image below shows the original DEM, the intermediate Aspect and Slope, the final Hillshade and the elevation colormap tinted by the hillshade. The rasters were visualized with ArcMap, since this project does not implement visualization routines.
 
 ![](https://raw.githubusercontent.com/wiki/jcaraban/map/hill-image.png)
 
