@@ -18,13 +18,15 @@ This script computes a series of statistical values on the input raster. Some of
 
 	dev = (dem - mean) ** 2
 	var = zsum(dev) / N
-	std = sqrt(var)
+	vstd = sqrt(var)
 
 	norm = (dev - minv) / rang
 	nstd  = sqrt(zsum(norm) / N)
 
-	print "max: ",value(maxv), "min: ", value(minv), "range: ", value(rang), "mean: ", value(mean), "std: ", value(std)
-	print "nstd: ", value(nstd), "geom: ", value(geom), "harm: ", value(harm), "quam: ", value(quam), "cubm: ", value(cubm)
+	print "max:  ", value(maxv), "min:  ", value(minv), "range: ", value(rang)
+	print "mean: ", value(mean), "quam: ", value(quam), "cubm:  ", value(cubm)
+	print "vstd: ", value(vstd), "nstd: ", value(nstd)
+	print "geom: ", value(geom), "harm: ", value(harm)
 ```
 The actual source file for the statistics script can be found [here](https://github.com/jcaraban/map/blob/master/python/stats.py).
 
