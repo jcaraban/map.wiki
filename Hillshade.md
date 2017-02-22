@@ -196,7 +196,47 @@ Large groups of nodes lead to large codes that give the OpenCL compiler more opp
 
 ## Assembly code for CPU device
 
-
+```asm
+	. . .									- - - - ->		
+	vfmadd213ps	%ymm0, %ymm1, %ymm9			|		vmulps	2464(%rbx), %ymm0, %ymm9
+	vaddps	%ymm2, %ymm9, %ymm9						vxorps	.LCPI1_15(%rip), %ymm15, %ymm1
+	vbroadcastss	.LCPI1_13(%rip), %ymm10	|		vmovaps	%ymm8, %ymm0
+	vmovaps	%ymm10, %ymm11						-->	callq	__ocl_svml_l9_atan2f8
+	vfmadd213ps	%ymm9, %ymm3, %ymm11		|		vcmpneqps	%ymm12, %ymm15, %ymm1
+	vaddps	%ymm4, %ymm11, %ymm9					vbroadcastss	.LCPI1_16(%rip), %ymm2
+	vbroadcastss	.LCPI1_14(%rip), %ymm11	|		vandps	%ymm2, %ymm1, %ymm1
+	vmovaps	%ymm11, %ymm15							vmulps	%ymm0, %ymm1, %ymm0
+	vfmadd213ps	%ymm9, %ymm5, %ymm15		|		vcmpltps	%ymm12, %ymm0, %ymm1
+	vsubps	%ymm6, %ymm15, %ymm9					vandps	%ymm2, %ymm1, %ymm1
+	vxorps	%ymm15, %ymm15, %ymm15			|		vmovaps	2496(%rbx), %ymm3
+	vfmadd213ps	%ymm9, %ymm7, %ymm15				vfmadd213ps	%ymm0, %ymm3, %ymm1
+	vaddps	%ymm8, %ymm15, %ymm9			|		vcmpltps	%ymm8, %ymm12, %ymm0
+	vfmadd213ps	%ymm0, %ymm1, %ymm10				vandps	%ymm2, %ymm0, %ymm0
+	vsubps	%ymm2, %ymm10, %ymm0			|		vcmpltps	%ymm12, %ymm8, %ymm3
+	vfmadd213ps	%ymm0, %ymm13, %ymm3				vandps	%ymm2, %ymm3, %ymm3
+	vaddps	%ymm4, %ymm3, %ymm0				|		vmulps	2560(%rbx), %ymm3, %ymm3
+	vfmadd213ps	%ymm0, %ymm13, %ymm5				vmovaps	2528(%rbx), %ymm4
+	vaddps	%ymm6, %ymm5, %ymm0				|		vfmadd213ps	%ymm3, %ymm4, %ymm0
+	vfmadd213ps	%ymm0, %ymm7, %ymm11				vcmpeqps	%ymm12, %ymm15, %ymm3
+	vmovaps	2400(%rbx), %ymm1				|		vandps	%ymm2, %ymm3, %ymm2
+	vdivps	%ymm1, %ymm9, %ymm15					vfmadd213ps	%ymm1, %ymm0, %ymm2
+	vaddps	%ymm8, %ymm11, %ymm0			|		vmovaps	2624(%rbx), %ymm0
+	vdivps	%ymm1, %ymm0, %ymm8						vsubps	%ymm2, %ymm0, %ymm0
+	vmulps	%ymm8, %ymm8, %ymm0				|	-->	callq	__ocl_svml_l9_cosf8
+	vmovaps	%ymm15, %ymm1							movq	%r15, %r11
+	vfmadd213ps	%ymm0, %ymm1, %ymm1			|		vmulps	%ymm0, %ymm9, %ymm0
+-->	vsqrtps	%ymm1, %ymm0							movl	-128(%r11), %eax
+	vmulps	2368(%rbx), %ymm0, %ymm0		|		imull	436(%rbx), %eax
+-->	callq	__ocl_svml_l9_atanf8					vmovaps	2432(%rbx), %ymm1
+	movq	%r15, %rdi						|		vfmadd213ps	%ymm0, %ymm1, %ymm10
+-->	callq	__ocl_svml_l9_sincosf8					addl	-160(%r11), %eax
+	vmovaps	%ymm0, -32(%r15)				|		cltq
+	vmovaps	(%r15), %ymm10							movq	440(%rbx), %rcx
+	vpcmpeqd	%ymm2, %ymm2, %ymm2			|		vmovups	%ymm10, (%rcx,%rax,4)
+	vptest	%ymm2, %ymm14							jmp	.LBB1_80
+	jae	.LBB1_63							|		. . .
+	- - - - - - - - - - - - - - - - - - - ->
+```
 
 ## Visualization
 
