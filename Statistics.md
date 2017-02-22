@@ -1,8 +1,42 @@
+This script computes a series of statistical values on the input raster dataset, for intance a DEM. Some of the summarized statistics are the **maximum**, **minumum**, **std** and different types of **means**, e.g. the **harmonic mean**. These operations are of type Zonal, which means the reduce a values along some defined zone. In this case we are not giving explicit zones, which means the operations work in the whole raster. This script is simple but interesting because it presents opportunities for fusion, some fusion-preventing dependencies and scalar operations are better run by a scalar thread rather than in OpenCL.
+
+```py
+	from map import * ## "Parallel Map Algebra" package
+
+	dem = read('in_file_path')
+	N = prod(dem.datasize())
+
+	maxv = zmax(dem)
+	minv = zmin(dem)
+	rang = maxv - minv
+
+	mean = zsum(dem) / N
+	geom = zprod(dem) ** (1.0/N)
+	harm = N / zsum(1.0/dem)
+	quam = sqrt(zsum(dem**2)/N)
+	cubm = cbrt(zsum(dem**3)/N)
+
+	dev = (dem - mean) ** 2
+	var = zsum(dev) / N
+	std = sqrt(var)
+
+	norm = (dev - minv) / rang
+	nstd  = sqrt(zsum(norm) / N)
+
+	print "max: ",value(maxv), "min: ", value(minv), "range: ", value(rang), "mean: ", value(mean), "std: ", value(std)
+	print "nstd: ", value(nstd), "geom: ", value(geom), "harm: ", value(harm), "quam: ", value(quam), "cubm: ", value(cubm)
+```
+The actual source file for the statistics script can be found [here](https://github.com/jcaraban/map/blob/master/python/stats.py).
+
 ## Graph of Dependencies
+
+Below is the dependency graph showing six different groups of nodes (grouped by color). This differs from [Hillshade](https://github.com/jcaraban/map/wiki/Hillshade), where all the nodes are seamlessly fused into one group. Moreover, two groups are two-dimensional while the other four work on scalar values. Note how four scalar groups don't really need any OpenCL code, since they don't present data parallelism.
 
 <img src="https://raw.githubusercontent.com/wiki/jcaraban/map/stats-nodes.png" width="512">
 
 ## OpenCL Kernel Code
+
+Here is the kernel code for the two non-scalar groups. The reductions are performed completely in GPU memory, hence the use of atomic operation to reduce from shared memory to global memory.
 
 ```cpp
 kernel void krn2477221412142453674
@@ -187,3 +221,7 @@ kernel void krn13321570749644220509
 	}
 }
 ```
+
+## Assembly code for CPU devices
+
+soon...
