@@ -1,7 +1,5 @@
 ![](https://raw.githubusercontent.com/wiki/jcaraban/map/hill-image.png)
 
-# Hillshade
-
 The following Python script computes the hillshade of a digital elevation model (DEM) following Horn’s formulation [1]. This algorithms draws a self-shadowing effect on top of the DEM according to some specific azimuth and altitude angles of the sun. Hillshade creates a sense of topographic relief, as if the DEM was three-dimensional model with real shadows proyected by the sun's rays.
 
 A straightforward implementation of hillshade is listed below:
@@ -63,7 +61,7 @@ The dependency graph is presented below. All the nodes fuse into the red group:
 
 <img src="https://raw.githubusercontent.com/wiki/jcaraban/map/hill-nodes.png" width="512">
 
-### OpenCL Kernel Code
+## OpenCL Kernel Code
 
 Groups inherit the Map Algebra classes from their nodes. The group above is of type **Focal**+**Local** and will execute following the most restrective algorithmic pattern, in this case the **stencil** pattern.
 
@@ -196,8 +194,14 @@ kernel void krn7515591183092765465
 ```
 Large groups of nodes lead to large codes that give the OpenCL compiler more opportunities for low level optimizations such as register allocation, instruction scheduling/ selection or arithmetic simplification. Note how the convolution filters are defined statically in the kernel. Since this information is known by the compiler, it can aggresively unroll the convolution loops and optimize the operations.
 
+## Assembly code for CPU device
+
+
+
+## Visualization
+
 The parallel code is finally executed with the input DEM to generate the output Hillshade. The image at the top of this page shows an example of input DEM, intermediate Aspect and Slope, final Hillshade and elevation colormap tinted by the hillshade. These rasters were visualized with ArcMap, since this project does not implement visualization routines.
 
-### References
+## References
 
 [1] [Horn BKP (1981) Hill shading and the reflectance map. Proc IEEE 69:14–47](http://ieeexplore.ieee.org/abstract/document/1456186/)
