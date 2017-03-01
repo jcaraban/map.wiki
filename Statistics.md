@@ -38,7 +38,7 @@ Below is the dependency graph showing six different groups of nodes (grouped by 
 
 ## OpenCL Kernel Code
 
-Here is the kernel code for the two non-scalar groups. The reductions are performed completely in GPU memory, thus the use of atomic operations to finally reduce the values from shared memory to global memory.
+Here is the kernel code for the first non-scalar group. The reductions are performed completely in GPU memory, thus the use of atomic operations to finally reduce the values from shared memory to global memory.
 
 ```cpp
 kernel void krn2477221412142453674
@@ -136,85 +136,6 @@ kernel void krn2477221412142453674
 		atomicSUM( (global char*)OUT_46+idx_46 , F32S_46[(gc1)*GS0+gc0]);
 		atomicSUM( (global char*)OUT_50+idx_50 , F32S_50[(gc1)*GS0+gc0]);
 		atomicSUM( (global char*)OUT_55+idx_55 , F32S_55[(gc1)*GS0+gc0]);
-	}
-	
-	// Posterior to ZONAL core
-
-	if (bc0 < BS0 && bc1 < BS1)
-	{
-	}
-}
-```
-
-```cpp
-kernel void krn13321570749644220509
-(
-	global float *IN_34, float IN_34v, uchar IN_34f,
-	float IN_36v,
-	float IN_37v,
-	float IN_40v,
-	int IN_48v,
-	global float *OUT_60, int idx_60,
-	global float *OUT_65, int idx_65,
-	const int BS0,
-	const int BS1,
-	const int BC0,
-	const int BC1,
-	const int GS0,
-	const int GS1,
-	const int GN0,
-	const int GN1
-)
-{
-	float F32_34, F32_36, F32_37, F32_40, F32_58, F32_59, F32_60, F32_63, F32_64, F32_65;
-	int S32_48;
-	local float F32S_60[256];
-	local float F32S_65[256];
-	
-	int gc0 = get_local_id(0);
-	int gc1 = get_local_id(1);
-	int GC0 = get_group_id(0);
-	int GC1 = get_group_id(1);
-	int bc0 = get_global_id(0);
-	int bc1 = get_global_id(1);
-	
-	// Previous to ZONAL core
-
-	if (bc0 < BS0 && bc1 < BS1)
-	{
-		F32_34 = LOAD_L_F32(IN_34);
-		F32_36 = IN_36v;
-		F32_37 = IN_37v;
-		F32_40 = IN_40v;
-		S32_48 = IN_48v;
-		F32_58 = F32_34 - F32_40;
-		F32_59 = pow(F32_58,S32_48);
-		F32_63 = F32_59 - F32_36;
-		F32_64 = F32_63 / F32_37;
-		F32S_60[(gc1)*GS0+gc0] = F32_59;
-		F32S_65[(gc1)*GS0+gc0] = F32_64;
-	}
-	else
-	{
-		F32S_60[(gc1)*GS0+gc0] = 0;
-		F32S_65[(gc1)*GS0+gc0] = 0;
-	}
-	
-	// Zonal core
-
-	for (int i=GS0*GS1/2; i>0; i/=2) {
-		barrier(CLK_LOCAL_MEM_FENCE);
-		if ((gc1)*GS0+gc0 < i)
-		{
-			F32S_60[(gc1)*GS0+gc0] = F32S_60[(gc1)*GS0+gc0] + F32S_60[(gc1)*GS0+gc0 + i];
-			F32S_65[(gc1)*GS0+gc0] = F32S_65[(gc1)*GS0+gc0] + F32S_65[(gc1)*GS0+gc0 + i];
-		}
-	}
-	
-	if (gc0 == 0 && gc1 == 0)
-	{
-		atomicSUM( (global char*)OUT_60+idx_60 , F32S_60[(gc1)*GS0+gc0]);
-		atomicSUM( (global char*)OUT_65+idx_65 , F32S_65[(gc1)*GS0+gc0]);
 	}
 	
 	// Posterior to ZONAL core
